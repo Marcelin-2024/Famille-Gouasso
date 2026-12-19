@@ -1,0 +1,138 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "offres_familles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "statut", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "offres_familles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "candidatures",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "encadreur_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "candidatures",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "plannings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "encadreur_id", "order": "ASCENDING" },
+        { "fieldPath": "jour_semaine", "order": "ASCENDING" },
+        { "fieldPath": "heure_debut", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "sessions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "encadreur_id", "order": "ASCENDING" },
+        { "fieldPath": "date_session", "order": "DESCENDING" },
+        { "fieldPath": "heure_debut", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "sessions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "date_session", "order": "DESCENDING" },
+        { "fieldPath": "heure_debut", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "encadreur_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "tarifs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "encadreur_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "encadreur_id", "order": "ASCENDING" },
+        { "fieldPath": "date_transaction", "order": "DESCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "plannings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "jour_semaine", "order": "ASCENDING" },
+        { "fieldPath": "heure_debut", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "enfants",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "demandes_encadrement",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "demandes_planning",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "famille_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "retraits",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "encadreur_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

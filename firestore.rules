@@ -1,0 +1,585 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // HELPERS GENERAUX & AUTHENTIFICATION
+    // ===============================================================
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidDocId(docId) {
+      return docId is string && docId.size() >= 1 && docId.size() <= 160;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isActiveEncadreur() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/encadreurs/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/encadreurs/$(request.auth.uid)).data.statut == 'ACTIF';
+    }
+
+    function isEncadreurNotSuspended() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/encadreurs/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/encadreurs/$(request.auth.uid)).data.statut in ['ACTIF', 'INACTIF', 'EN_CONGE'];
+    }
+
+    function isActiveFamille() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/familles/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/familles/$(request.auth.uid)).data.statut == 'ACTIF';
+    }
+
+    function isValidEncadreurStatut(s) {
+      return s in ['EN_ATTENTE', 'ACTIF', 'INACTIF', 'EN_CONGE', 'SUSPENDU'];
+    }
+
+    function isValidOffreStatut(s) {
+      return s in ['DISPONIBLE', 'POURVUE', 'FERMEE'];
+    }
+
+    function isValidTimeFormat(t) {
+      return t is string && t.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    // ===============================================================
+    // 1. ENCADREURS (Activation directe ACTIF à l'inscription)
+    // ===============================================================
+    function isValidEncadreurData(data) {
+      return data.keys().hasOnly([
+          'nom', 'prenom', 'email', 'telephone', 'photo_url',
+          'statut', 'matieres', 'niveaux', 'bio', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.nom, 100) &&
+        isNonEmptyString(data.prenom, 100) &&
+        isNonEmptyString(data.email, 200) &&
+        isOptionalString(data, 'telephone', 40) &&
+        isOptionalString(data, 'photo_url', 500) &&
+        isOptionalString(data, 'bio', 2000) &&
+        data.statut is string && isValidEncadreurStatut(data.statut) &&
+        data.matieres is list && data.matieres.size() <= 20 &&
+        data.niveaux is list && data.niveaux.size() <= 20 &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /encadreurs/{encadreurId} {
+      allow get: if isOwner(encadreurId) || (isActiveFamille() && resource.data.statut == 'ACTIF');
+      allow list: if isActiveFamille() && resource.data.statut == 'ACTIF';
+
+      // Activation directe : un encadreur démarre immédiatement ACTIF sans validation admin
+      allow create: if isOwner(encadreurId) &&
+        isValidDocId(encadreurId) &&
+        isValidEncadreurData(request.resource.data) &&
+        request.resource.data.statut == 'ACTIF' &&
+        (!('email' in request.auth.token) || request.resource.data.email == request.auth.token.email);
+
+      allow update: if isOwner(encadreurId) &&
+        isValidEncadreurData(request.resource.data) &&
+        request.resource.data.created_at == resource.data.created_at &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'nom', 'prenom', 'telephone', 'photo_url', 'statut',
+          'matieres', 'niveaux', 'bio', 'updated_at'
+        ]) &&
+        (
+          request.resource.data.statut == resource.data.statut ||
+          (
+            resource.data.statut in ['ACTIF', 'INACTIF', 'EN_CONGE'] &&
+            request.resource.data.statut in ['ACTIF', 'INACTIF', 'EN_CONGE']
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 2. FAMILLES (Future app Gouasso Famille)
+    // ===============================================================
+    function isValidFamilleData(data) {
+      return data.keys().hasOnly([
+          'nom', 'prenom', 'email', 'telephone', 'localisation',
+          'adresse', 'photo_url', 'infos_complementaires', 'notif_enabled',
+          'role', 'statut', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.nom, 100) &&
+        isNonEmptyString(data.prenom, 100) &&
+        isNonEmptyString(data.email, 200) &&
+        isOptionalString(data, 'telephone', 40) &&
+        isOptionalString(data, 'localisation', 200) &&
+        isOptionalString(data, 'adresse', 300) &&
+        isOptionalString(data, 'photo_url', 1000) &&
+        isOptionalString(data, 'infos_complementaires', 1500) &&
+        (!('notif_enabled' in data) || data.notif_enabled is bool) &&
+        (!('role' in data) || data.role == 'FAMILLE') &&
+        data.statut in ['ACTIF', 'SUSPENDU'] &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /familles/{familleId} {
+      allow get: if isOwner(familleId);
+      allow list: if false;
+
+      allow create: if isOwner(familleId) &&
+        isValidDocId(familleId) &&
+        isValidFamilleData(request.resource.data) &&
+        request.resource.data.statut == 'ACTIF' &&
+        (!('role' in request.resource.data) || request.resource.data.role == 'FAMILLE') &&
+        (!('email' in request.auth.token) || request.resource.data.email.lower() == request.auth.token.email.lower());
+
+      allow update: if isOwner(familleId) &&
+        isValidFamilleData(request.resource.data) &&
+        request.resource.data.created_at == resource.data.created_at &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.statut == resource.data.statut &&
+        (
+          (!('role' in resource.data) && (!('role' in request.resource.data) || request.resource.data.role == 'FAMILLE')) ||
+          ('role' in resource.data && request.resource.data.role == resource.data.role)
+        ) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'nom', 'prenom', 'telephone', 'localisation',
+          'adresse', 'photo_url', 'infos_complementaires', 'notif_enabled',
+          'role', 'updated_at'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 2b. ENFANTS (Profils enfants gérés par la famille, soft-delete)
+    // ===============================================================
+    function isValidEnfantData(data) {
+      return data.keys().hasOnly([
+          'famille_id', 'nom', 'prenom', 'classe', 'etablissement',
+          'matieres', 'besoins', 'photo_url', 'est_actif', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.famille_id, 128) &&
+        isNonEmptyString(data.nom, 100) &&
+        isNonEmptyString(data.prenom, 100) &&
+        isNonEmptyString(data.classe, 80) &&
+        isOptionalString(data, 'etablissement', 160) &&
+        isOptionalString(data, 'besoins', 1000) &&
+        isOptionalString(data, 'photo_url', 500) &&
+        data.matieres is list && data.matieres.size() <= 20 &&
+        data.est_actif is bool &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /enfants/{enfantId} {
+      allow get, list: if isSignedIn() && resource.data.famille_id == request.auth.uid;
+
+      allow create: if isActiveFamille() &&
+        isValidDocId(enfantId) &&
+        isValidEnfantData(request.resource.data) &&
+        request.resource.data.famille_id == request.auth.uid &&
+        request.resource.data.est_actif == true;
+
+      allow update: if isActiveFamille() &&
+        resource.data.famille_id == request.auth.uid &&
+        isValidEnfantData(request.resource.data) &&
+        request.resource.data.famille_id == resource.data.famille_id &&
+        request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 2c. DEMANDES D'ENCADREMENT DIRECTES (Famille -> Encadreur)
+    // ===============================================================
+    function isValidDemandeEncadrementData(data) {
+      return data.keys().hasOnly([
+          'famille_id', 'encadreur_id', 'enfant_id', 'nom_enfant', 'encadreur_nom',
+          'matiere', 'niveau_scolaire', 'besoins', 'frequence', 'disponibilites',
+          'localisation', 'infos_complementaires', 'statut', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.famille_id, 128) &&
+        isNonEmptyString(data.encadreur_id, 128) &&
+        isNonEmptyString(data.enfant_id, 160) &&
+        isNonEmptyString(data.nom_enfant, 120) &&
+        isOptionalString(data, 'encadreur_nom', 200) &&
+        isNonEmptyString(data.matiere, 100) &&
+        isNonEmptyString(data.niveau_scolaire, 80) &&
+        isNonEmptyString(data.besoins, 1500) &&
+        isNonEmptyString(data.frequence, 120) &&
+        isNonEmptyString(data.disponibilites, 500) &&
+        isNonEmptyString(data.localisation, 200) &&
+        isOptionalString(data, 'infos_complementaires', 1500) &&
+        data.statut in ['EN_ATTENTE', 'ACCEPTEE', 'REFUSEE', 'ANNULEE'] &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /demandes_encadrement/{demandeId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.famille_id == request.auth.uid ||
+        resource.data.encadreur_id == request.auth.uid
+      );
+
+      allow create: if isActiveFamille() &&
+        isValidDocId(demandeId) &&
+        isValidDemandeEncadrementData(request.resource.data) &&
+        request.resource.data.famille_id == request.auth.uid &&
+        request.resource.data.statut == 'EN_ATTENTE' &&
+        exists(/databases/$(database)/documents/encadreurs/$(request.resource.data.encadreur_id)) &&
+        get(/databases/$(database)/documents/encadreurs/$(request.resource.data.encadreur_id)).data.statut == 'ACTIF';
+
+      allow update: if isSignedIn() &&
+        isValidDemandeEncadrementData(request.resource.data) &&
+        request.resource.data.famille_id == resource.data.famille_id &&
+        request.resource.data.encadreur_id == resource.data.encadreur_id &&
+        request.resource.data.created_at == resource.data.created_at &&
+        (
+          (
+            isActiveFamille() &&
+            resource.data.famille_id == request.auth.uid &&
+            resource.data.statut == 'EN_ATTENTE' &&
+            request.resource.data.statut in ['EN_ATTENTE', 'ANNULEE']
+          ) ||
+          (
+            isActiveEncadreur() &&
+            resource.data.encadreur_id == request.auth.uid &&
+            resource.data.statut == 'EN_ATTENTE' &&
+            request.resource.data.statut in ['ACCEPTEE', 'REFUSEE'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'updated_at'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 2d. DEMANDES DE PLANNING (Propositions famille sans écraser planning confirmé)
+    // ===============================================================
+    function isValidDemandePlanningData(data) {
+      return data.keys().hasOnly([
+          'famille_id', 'encadreur_id', 'planning_id', 'enfant_id', 'nom_enfant',
+          'matiere', 'type', 'jour_semaine', 'heure_debut', 'heure_fin',
+          'lieu', 'motif', 'statut', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.famille_id, 128) &&
+        isNonEmptyString(data.encadreur_id, 128) &&
+        isOptionalString(data, 'planning_id', 160) &&
+        isOptionalString(data, 'enfant_id', 160) &&
+        isNonEmptyString(data.nom_enfant, 120) &&
+        isNonEmptyString(data.matiere, 100) &&
+        data.type in ['NOUVELLE_SEANCE', 'MODIFICATION'] &&
+        data.jour_semaine is int && data.jour_semaine >= 1 && data.jour_semaine <= 7 &&
+        isValidTimeFormat(data.heure_debut) &&
+        isValidTimeFormat(data.heure_fin) &&
+        data.heure_fin > data.heure_debut &&
+        isNonEmptyString(data.lieu, 200) &&
+        isOptionalString(data, 'motif', 1000) &&
+        data.statut in ['EN_ATTENTE', 'ACCEPTEE', 'REFUSEE', 'ANNULEE'] &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /demandes_planning/{requestId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.famille_id == request.auth.uid ||
+        resource.data.encadreur_id == request.auth.uid
+      );
+
+      allow create: if isActiveFamille() &&
+        isValidDocId(requestId) &&
+        isValidDemandePlanningData(request.resource.data) &&
+        request.resource.data.famille_id == request.auth.uid &&
+        request.resource.data.statut == 'EN_ATTENTE';
+
+      allow update: if isSignedIn() &&
+        isValidDemandePlanningData(request.resource.data) &&
+        request.resource.data.famille_id == resource.data.famille_id &&
+        request.resource.data.encadreur_id == resource.data.encadreur_id &&
+        request.resource.data.created_at == resource.data.created_at &&
+        (
+          (
+            isActiveFamille() &&
+            resource.data.famille_id == request.auth.uid &&
+            resource.data.statut == 'EN_ATTENTE' &&
+            request.resource.data.statut == 'ANNULEE' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'updated_at'])
+          ) ||
+          (
+            isActiveEncadreur() &&
+            resource.data.encadreur_id == request.auth.uid &&
+            resource.data.statut == 'EN_ATTENTE' &&
+            request.resource.data.statut in ['ACCEPTEE', 'REFUSEE'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'updated_at'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 3. OFFRES FAMILLES
+    // ===============================================================
+    function isValidOffreData(data) {
+      return data.keys().hasOnly([
+          'famille_id', 'titre', 'description', 'besoins', 'niveau_scolaire',
+          'matieres', 'localisation', 'disponibles_souhaitees',
+          'remuneration_proposee', 'statut', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.famille_id, 128) &&
+        isNonEmptyString(data.titre, 160) &&
+        isNonEmptyString(data.description, 2000) &&
+        isNonEmptyString(data.besoins, 1000) &&
+        isNonEmptyString(data.niveau_scolaire, 80) &&
+        data.matieres is list && data.matieres.size() >= 1 && data.matieres.size() <= 20 &&
+        isNonEmptyString(data.localisation, 200) &&
+        isNonEmptyString(data.disponibles_souhaitees, 500) &&
+        (!('remuneration_proposee' in data) || (data.remuneration_proposee is number && data.remuneration_proposee >= 0)) &&
+        data.statut is string && isValidOffreStatut(data.statut) &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /offres_familles/{offreId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isActiveFamille() &&
+        isValidDocId(offreId) &&
+        isValidOffreData(request.resource.data) &&
+        request.resource.data.famille_id == request.auth.uid &&
+        request.resource.data.statut == 'DISPONIBLE';
+
+      allow update: if isActiveFamille() &&
+        isValidOffreData(request.resource.data) &&
+        resource.data.famille_id == request.auth.uid &&
+        request.resource.data.famille_id == resource.data.famille_id &&
+        request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if isSignedIn() && resource.data.famille_id == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 4. CANDIDATURES (ID déterministe offreId_encadreurId)
+    // ===============================================================
+    function isValidCandidatureData(data) {
+      return data.keys().hasOnly([
+          'offre_id', 'encadreur_id', 'famille_id', 'statut',
+          'motivation', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.offre_id, 160) &&
+        isNonEmptyString(data.encadreur_id, 128) &&
+        isNonEmptyString(data.famille_id, 128) &&
+        data.statut in ['EN_ATTENTE', 'ACCEPTEE', 'REFUSEE'] &&
+        isOptionalString(data, 'motivation', 1500) &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /candidatures/{candidatureId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.encadreur_id == request.auth.uid ||
+        resource.data.famille_id == request.auth.uid
+      );
+
+      allow create: if isActiveEncadreur() &&
+        isValidCandidatureData(request.resource.data) &&
+        request.resource.data.encadreur_id == request.auth.uid &&
+        candidatureId == (request.resource.data.offre_id + '_' + request.auth.uid) &&
+        request.resource.data.statut == 'EN_ATTENTE' &&
+        exists(/databases/$(database)/documents/offres_familles/$(request.resource.data.offre_id)) &&
+        get(/databases/$(database)/documents/offres_familles/$(request.resource.data.offre_id)).data.statut == 'DISPONIBLE' &&
+        get(/databases/$(database)/documents/offres_familles/$(request.resource.data.offre_id)).data.famille_id == request.resource.data.famille_id &&
+        get(/databases/$(database)/documents/offres_familles/$(request.resource.data.offre_id)).data.famille_id != request.auth.uid;
+
+      allow update: if isSignedIn() && isValidCandidatureData(request.resource.data) &&
+        request.resource.data.offre_id == resource.data.offre_id &&
+        request.resource.data.encadreur_id == resource.data.encadreur_id &&
+        request.resource.data.famille_id == resource.data.famille_id &&
+        request.resource.data.created_at == resource.data.created_at &&
+        (
+          (
+            isActiveFamille() &&
+            resource.data.famille_id == request.auth.uid &&
+            resource.data.statut == 'EN_ATTENTE' &&
+            request.resource.data.statut in ['ACCEPTEE', 'REFUSEE'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'updated_at'])
+          ) ||
+          (
+            isActiveEncadreur() &&
+            resource.data.encadreur_id == request.auth.uid &&
+            resource.data.statut == 'EN_ATTENTE' &&
+            request.resource.data.statut == 'EN_ATTENTE' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['motivation', 'updated_at'])
+          )
+        );
+
+      allow delete: if isSignedIn() &&
+        resource.data.encadreur_id == request.auth.uid &&
+        resource.data.statut == 'EN_ATTENTE';
+    }
+
+    // ===============================================================
+    // 5. PLANNINGS
+    // ===============================================================
+    function isValidPlanningData(data) {
+      return data.keys().hasOnly([
+          'encadreur_id', 'candidature_id', 'famille_id', 'nom_enfant',
+          'matiere', 'jour_semaine', 'heure_debut', 'heure_fin',
+          'lieu', 'est_actif', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.encadreur_id, 128) &&
+        isNonEmptyString(data.candidature_id, 200) &&
+        isNonEmptyString(data.famille_id, 128) &&
+        isNonEmptyString(data.nom_enfant, 100) &&
+        isNonEmptyString(data.matiere, 100) &&
+        data.jour_semaine is int && data.jour_semaine >= 1 && data.jour_semaine <= 7 &&
+        isValidTimeFormat(data.heure_debut) &&
+        isValidTimeFormat(data.heure_fin) &&
+        data.heure_fin > data.heure_debut &&
+        isNonEmptyString(data.lieu, 200) &&
+        data.est_actif is bool &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /plannings/{planningId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.encadreur_id == request.auth.uid ||
+        resource.data.famille_id == request.auth.uid
+      );
+
+      allow create: if isActiveEncadreur() &&
+        isValidDocId(planningId) &&
+        isValidPlanningData(request.resource.data) &&
+        request.resource.data.encadreur_id == request.auth.uid &&
+        exists(/databases/$(database)/documents/candidatures/$(request.resource.data.candidature_id)) &&
+        get(/databases/$(database)/documents/candidatures/$(request.resource.data.candidature_id)).data.encadreur_id == request.auth.uid &&
+        get(/databases/$(database)/documents/candidatures/$(request.resource.data.candidature_id)).data.statut == 'ACCEPTEE' &&
+        get(/databases/$(database)/documents/candidatures/$(request.resource.data.candidature_id)).data.famille_id == request.resource.data.famille_id;
+
+      allow update: if isActiveEncadreur() &&
+        resource.data.encadreur_id == request.auth.uid &&
+        isValidPlanningData(request.resource.data) &&
+        request.resource.data.encadreur_id == resource.data.encadreur_id &&
+        request.resource.data.candidature_id == resource.data.candidature_id &&
+        request.resource.data.famille_id == resource.data.famille_id &&
+        request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if isSignedIn() && resource.data.encadreur_id == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 6. SESSIONS (Lecture autorisée encadreur/famille, écritures strictement Cloud Functions)
+    // ===============================================================
+    match /sessions/{sessionId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.encadreur_id == request.auth.uid ||
+        resource.data.famille_id == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
+    // ===============================================================
+    // 7. SESSION OTPS (Zéro accès client — strictement Cloud Functions)
+    // ===============================================================
+    match /session_otps/{sessionId} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // 8. NOTIFICATIONS
+    // ===============================================================
+    match /notifications/{notificationId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.encadreur_id == request.auth.uid ||
+        resource.data.famille_id == request.auth.uid
+      );
+      allow create: if false;
+      allow update: if isSignedIn() && (
+        resource.data.encadreur_id == request.auth.uid ||
+        resource.data.famille_id == request.auth.uid
+      ) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['est_lue', 'updated_at']) &&
+        request.resource.data.est_lue is bool &&
+        request.resource.data.updated_at is timestamp &&
+        request.resource.data.updated_at <= request.time;
+      allow delete: if isSignedIn() && (
+        resource.data.encadreur_id == request.auth.uid ||
+        resource.data.famille_id == request.auth.uid
+      );
+    }
+
+    // ===============================================================
+    // 9. TARIFS
+    // ===============================================================
+    function isValidTarifData(data) {
+      return data.keys().hasOnly([
+          'encadreur_id', 'matiere', 'niveau_scolaire', 'montant_horaire',
+          'devise', 'description', 'est_actif', 'created_at', 'updated_at'
+        ]) &&
+        isNonEmptyString(data.encadreur_id, 128) &&
+        isNonEmptyString(data.matiere, 100) &&
+        isNonEmptyString(data.niveau_scolaire, 100) &&
+        data.montant_horaire is number && data.montant_horaire > 0 &&
+        isNonEmptyString(data.devise, 12) &&
+        isOptionalString(data, 'description', 1000) &&
+        data.est_actif is bool &&
+        data.created_at is timestamp && data.created_at <= request.time &&
+        data.updated_at is timestamp && data.updated_at <= request.time;
+    }
+
+    match /tarifs/{tarifId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.encadreur_id == request.auth.uid ||
+        (isActiveFamille() && resource.data.est_actif == true)
+      );
+
+      allow create: if isEncadreurNotSuspended() &&
+        isValidDocId(tarifId) &&
+        isValidTarifData(request.resource.data) &&
+        request.resource.data.encadreur_id == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+        resource.data.encadreur_id == request.auth.uid &&
+        isValidTarifData(request.resource.data) &&
+        request.resource.data.encadreur_id == resource.data.encadreur_id &&
+        request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if isSignedIn() && resource.data.encadreur_id == request.auth.uid;
+    }
+
+    // ===============================================================
+    // 10-12. TRANSACTIONS, RETRAITS & LEDGER PORTEFEUILLE (Lecture owner, écritures serveur)
+    // ===============================================================
+    match /transactions/{transactionId} {
+      allow get, list: if isSignedIn() && resource.data.encadreur_id == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /retraits/{retraitId} {
+      allow get, list: if isSignedIn() && resource.data.encadreur_id == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /wallet_ledger_events/{eventId} {
+      allow get, list: if isSignedIn() && resource.data.encadreur_id == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // ===============================================================
+    // VERROUILLAGE PAR DEFAUT
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

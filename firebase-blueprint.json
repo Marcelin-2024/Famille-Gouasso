@@ -1,0 +1,422 @@
+{
+  "entities": {
+    "Encadreur": {
+      "title": "Encadreur",
+      "description": "Profil d'un encadreur pédagogique Gouasso",
+      "type": "object",
+      "properties": {
+        "nom": { "type": "string" },
+        "prenom": { "type": "string" },
+        "email": { "type": "string" },
+        "telephone": { "type": "string" },
+        "photo_url": { "type": "string" },
+        "statut": { "type": "string" },
+        "matieres": { "type": "array" },
+        "niveaux": { "type": "array" },
+        "bio": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nom", "prenom", "email", "statut", "matieres", "niveaux", "created_at", "updated_at"]
+    },
+    "Famille": {
+      "title": "Famille",
+      "description": "Profil parent / famille publiant des offres et validant les séances par OTP",
+      "type": "object",
+      "properties": {
+        "nom": { "type": "string" },
+        "prenom": { "type": "string" },
+        "email": { "type": "string" },
+        "telephone": { "type": "string" },
+        "localisation": { "type": "string" },
+        "adresse": { "type": "string" },
+        "photo_url": { "type": "string" },
+        "infos_complementaires": { "type": "string" },
+        "notif_enabled": { "type": "boolean" },
+        "role": { "type": "string" },
+        "statut": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nom", "prenom", "email", "statut", "created_at", "updated_at"]
+    },
+    "OffreFamille": {
+      "title": "OffreFamille",
+      "description": "Offre de soutien scolaire publiée par une famille",
+      "type": "object",
+      "properties": {
+        "famille_id": { "type": "string" },
+        "titre": { "type": "string" },
+        "description": { "type": "string" },
+        "besoins": { "type": "string" },
+        "niveau_scolaire": { "type": "string" },
+        "matieres": { "type": "array" },
+        "localisation": { "type": "string" },
+        "disponibles_souhaitees": { "type": "string" },
+        "remuneration_proposee": { "type": "number" },
+        "statut": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "famille_id",
+        "titre",
+        "description",
+        "besoins",
+        "niveau_scolaire",
+        "matieres",
+        "localisation",
+        "disponibles_souhaitees",
+        "statut",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "Candidature": {
+      "title": "Candidature",
+      "description": "Candidature d'un encadreur sur une offre famille (clé composite offreId_encadreurId)",
+      "type": "object",
+      "properties": {
+        "offre_id": { "type": "string" },
+        "encadreur_id": { "type": "string" },
+        "famille_id": { "type": "string" },
+        "statut": { "type": "string" },
+        "motivation": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["offre_id", "encadreur_id", "famille_id", "statut", "created_at", "updated_at"]
+    },
+    "Planning": {
+      "title": "Planning",
+      "description": "Créneau hebdomadaire lié à une candidature acceptée",
+      "type": "object",
+      "properties": {
+        "encadreur_id": { "type": "string" },
+        "candidature_id": { "type": "string" },
+        "famille_id": { "type": "string" },
+        "nom_enfant": { "type": "string" },
+        "matiere": { "type": "string" },
+        "jour_semaine": { "type": "integer" },
+        "heure_debut": { "type": "string" },
+        "heure_fin": { "type": "string" },
+        "lieu": { "type": "string" },
+        "est_actif": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "encadreur_id",
+        "candidature_id",
+        "famille_id",
+        "nom_enfant",
+        "matiere",
+        "jour_semaine",
+        "heure_debut",
+        "heure_fin",
+        "lieu",
+        "est_actif",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "Séance de cours suivie par GPS, bilan et validation OTP famille",
+      "type": "object",
+      "properties": {
+        "encadreur_id": { "type": "string" },
+        "planning_id": { "type": "string" },
+        "candidature_id": { "type": "string" },
+        "famille_id": { "type": "string" },
+        "nom_enfant": { "type": "string" },
+        "matiere": { "type": "string" },
+        "date_session": { "type": "string" },
+        "heure_debut": { "type": "string" },
+        "heure_fin": { "type": "string" },
+        "statut": { "type": "string" },
+        "resume": { "type": "string" },
+        "deroulement_cours": { "type": "string" },
+        "notions_travaillees": { "type": "string" },
+        "niveau_comprehension": { "type": "string" },
+        "observations_pedagogiques": { "type": "string" },
+        "date_validation": { "type": "string", "format": "date-time" },
+        "lieu": { "type": "string" },
+        "latitude_prevue": { "type": "number" },
+        "longitude_prevue": { "type": "number" },
+        "latitude_debut": { "type": "number" },
+        "longitude_debut": { "type": "number" },
+        "accuracy_debut": { "type": "number" },
+        "rayon_metres": { "type": "integer" },
+        "started_at": { "type": "string", "format": "date-time" },
+        "ended_at": { "type": "string", "format": "date-time" },
+        "duree_effective_secondes": { "type": "integer" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "encadreur_id",
+        "famille_id",
+        "nom_enfant",
+        "matiere",
+        "date_session",
+        "heure_debut",
+        "heure_fin",
+        "statut",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "SessionOtp": {
+      "title": "SessionOtp",
+      "description": "Code OTP haché pour validation de séance (accès serveur uniquement)",
+      "type": "object",
+      "properties": {
+        "session_id": { "type": "string" },
+        "famille_id": { "type": "string" },
+        "encadreur_id": { "type": "string" },
+        "recipient_email": { "type": "string" },
+        "code_hash": { "type": "string" },
+        "tentatives": { "type": "integer" },
+        "max_tentatives": { "type": "integer" },
+        "est_utilise": { "type": "boolean" },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "last_sent_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["session_id", "famille_id", "code_hash", "tentatives", "max_tentatives", "est_utilise", "expires_at"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notification utilisateur",
+      "type": "object",
+      "properties": {
+        "encadreur_id": { "type": "string" },
+        "titre": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "est_lue": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["encadreur_id", "titre", "message", "type", "est_lue", "created_at"]
+    },
+    "Tarif": {
+      "title": "Tarif",
+      "description": "Grille tarifaire définie par un encadreur",
+      "type": "object",
+      "properties": {
+        "encadreur_id": { "type": "string" },
+        "matiere": { "type": "string" },
+        "niveau_scolaire": { "type": "string" },
+        "montant_horaire": { "type": "number" },
+        "devise": { "type": "string" },
+        "description": { "type": "string" },
+        "est_actif": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["encadreur_id", "matiere", "niveau_scolaire", "montant_horaire", "devise", "est_actif", "created_at", "updated_at"]
+    },
+    "TransactionRevenu": {
+      "title": "TransactionRevenu",
+      "description": "Transaction de revenu générée pour un encadreur",
+      "type": "object",
+      "properties": {
+        "encadreur_id": { "type": "string" },
+        "session_id": { "type": "string" },
+        "libelle": { "type": "string" },
+        "montant": { "type": "number" },
+        "devise": { "type": "string" },
+        "statut": { "type": "string" },
+        "methode_paiement": { "type": "string" },
+        "reference": { "type": "string" },
+        "date_transaction": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["encadreur_id", "libelle", "montant", "devise", "statut", "date_transaction", "created_at"]
+    },
+    "Retrait": {
+      "title": "Retrait",
+      "description": "Demande de retrait portefeuille encadreur (simulation ou production)",
+      "type": "object",
+      "properties": {
+        "encadreur_id": { "type": "string" },
+        "idempotency_key": { "type": "string" },
+        "reference": { "type": "string" },
+        "provider_reference": { "type": "string" },
+        "montant_demande": { "type": "number" },
+        "frais": { "type": "number" },
+        "montant_net": { "type": "number" },
+        "devise": { "type": "string" },
+        "moyen_retrait": { "type": "string" },
+        "coordonnees_destinataire": { "type": "string" },
+        "statut": { "type": "string" },
+        "mode_paiement": { "type": "string" },
+        "est_simulation": { "type": "boolean" },
+        "motif_echec": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "processed_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "encadreur_id",
+        "idempotency_key",
+        "reference",
+        "montant_demande",
+        "frais",
+        "montant_net",
+        "devise",
+        "moyen_retrait",
+        "coordonnees_destinataire",
+        "statut",
+        "mode_paiement",
+        "est_simulation",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "WalletLedgerEvent": {
+      "title": "WalletLedgerEvent",
+      "description": "Journal immuable d'audit du portefeuille",
+      "type": "object",
+      "properties": {
+        "encadreur_id": { "type": "string" },
+        "retrait_id": { "type": "string" },
+        "type_evenement": { "type": "string" },
+        "montant": { "type": "number" },
+        "devise": { "type": "string" },
+        "est_simulation": { "type": "boolean" },
+        "details": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["encadreur_id", "type_evenement", "montant", "devise", "est_simulation", "created_at"]
+    },
+    "Enfant": {
+      "title": "Enfant",
+      "description": "Profil scolaire d'un enfant rattaché à une famille",
+      "type": "object",
+      "properties": {
+        "famille_id": { "type": "string" },
+        "nom": { "type": "string" },
+        "prenom": { "type": "string" },
+        "classe": { "type": "string" },
+        "etablissement": { "type": "string" },
+        "matieres": { "type": "array" },
+        "besoins": { "type": "string" },
+        "photo_url": { "type": "string" },
+        "est_actif": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["famille_id", "nom", "prenom", "classe", "matieres", "est_actif", "created_at", "updated_at"]
+    },
+    "DemandeEncadrement": {
+      "title": "DemandeEncadrement",
+      "description": "Demande directe d'encadrement envoyée par une famille à un encadreur",
+      "type": "object",
+      "properties": {
+        "famille_id": { "type": "string" },
+        "encadreur_id": { "type": "string" },
+        "enfant_id": { "type": "string" },
+        "nom_enfant": { "type": "string" },
+        "matiere": { "type": "string" },
+        "niveau_scolaire": { "type": "string" },
+        "besoins": { "type": "string" },
+        "frequence": { "type": "string" },
+        "disponibilites": { "type": "string" },
+        "localisation": { "type": "string" },
+        "infos_complementaires": { "type": "string" },
+        "statut": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["famille_id", "encadreur_id", "nom_enfant", "matiere", "niveau_scolaire", "besoins", "frequence", "localisation", "statut", "created_at", "updated_at"]
+    },
+    "DemandePlanning": {
+      "title": "DemandePlanning",
+      "description": "Proposition de nouvelle séance ou modification d'horaire envoyée par la famille",
+      "type": "object",
+      "properties": {
+        "famille_id": { "type": "string" },
+        "encadreur_id": { "type": "string" },
+        "planning_id": { "type": "string" },
+        "enfant_id": { "type": "string" },
+        "nom_enfant": { "type": "string" },
+        "matiere": { "type": "string" },
+        "type": { "type": "string" },
+        "jour_semaine": { "type": "integer" },
+        "heure_debut": { "type": "string" },
+        "heure_fin": { "type": "string" },
+        "lieu": { "type": "string" },
+        "motif": { "type": "string" },
+        "statut": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["famille_id", "encadreur_id", "nom_enfant", "matiere", "type", "jour_semaine", "heure_debut", "heure_fin", "lieu", "statut", "created_at", "updated_at"]
+    }
+  },
+  "firestore": {
+    "/encadreurs/{encadreurId}": {
+      "schema": { "$ref": "#/entities/Encadreur" },
+      "description": "Profils des encadreurs indexés par UID Firebase Auth"
+    },
+    "/familles/{familleId}": {
+      "schema": { "$ref": "#/entities/Famille" },
+      "description": "Profils des familles indexés par UID Firebase Auth"
+    },
+    "/enfants/{enfantId}": {
+      "schema": { "$ref": "#/entities/Enfant" },
+      "description": "Profils scolaires des enfants gérés par les familles"
+    },
+    "/demandes_encadrement/{demandeId}": {
+      "schema": { "$ref": "#/entities/DemandeEncadrement" },
+      "description": "Demandes directes d'encadrement envoyées aux encadreurs"
+    },
+    "/demandes_planning/{requestId}": {
+      "schema": { "$ref": "#/entities/DemandePlanning" },
+      "description": "Propositions d'horaires et modifications de planning émises par les familles"
+    },
+    "/offres_familles/{offreId}": {
+      "schema": { "$ref": "#/entities/OffreFamille" },
+      "description": "Offres publiées par les familles"
+    },
+    "/candidatures/{candidatureId}": {
+      "schema": { "$ref": "#/entities/Candidature" },
+      "description": "Candidatures des encadreurs aux offres"
+    },
+    "/plannings/{planningId}": {
+      "schema": { "$ref": "#/entities/Planning" },
+      "description": "Plannings hebdomadaires créés depuis candidatures acceptées"
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/Session" },
+      "description": "Séances de tutorat suivies de la création jusqu'à la validation OTP"
+    },
+    "/session_otps/{sessionId}": {
+      "schema": { "$ref": "#/entities/SessionOtp" },
+      "description": "OTP hachés à usage unique (strictement réservés aux Cloud Functions)"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Notifications par utilisateur"
+    },
+    "/tarifs/{tarifId}": {
+      "schema": { "$ref": "#/entities/Tarif" },
+      "description": "Grilles tarifaires des encadreurs"
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TransactionRevenu" },
+      "description": "Transactions financières des encadreurs"
+    },
+    "/retraits/{retraitId}": {
+      "schema": { "$ref": "#/entities/Retrait" },
+      "description": "Demandes de retrait portefeuille"
+    },
+    "/wallet_ledger_events/{eventId}": {
+      "schema": { "$ref": "#/entities/WalletLedgerEvent" },
+      "description": "Événements immuables du grand livre portefeuille"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "gouasso-supabase-to-firebase-migration",
+  "version": "1.0.0",
+  "description": "Scripts non destructifs d'export Supabase et d'importation/vérification vers Firebase Auth & Cloud Firestore (base nommée)",
+  "type": "module",
+  "scripts": {
+    "export": "node export-supabase.mjs",
+    "import": "node import-firebase.mjs",
+    "verify": "node verify-migration.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "firebase-admin": "^13.4.0"
+  },
+  "private": true
+}
